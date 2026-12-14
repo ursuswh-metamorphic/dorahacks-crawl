@@ -24,6 +24,34 @@ python -m uvicorn studio.app:app --host 127.0.0.1 --port 3000
 
 Mở [http://127.0.0.1:3000](http://127.0.0.1:3000). Dùng Ctrl+C để dừng. Trên Linux thiếu thư viện đồ họa, dùng `python -m playwright install --with-deps chromium`. Có thể trỏ biến môi trường `CHROMIUM_PATH` đến tệp thực thi Chromium tương thích.
 
+## Tìm theo mục tiêu bằng AI
+
+Trong môi trường Python đã kích hoạt, chạy hai lệnh sau một lần để cài AI và tải khoảng 135 MB dữ liệu mô hình.
+
+```bash
+python -m pip install -r requirements-ai.txt
+python -m studio.setup_ai
+```
+
+Bước tải dùng phiên bản cố định của [MiniLM đa ngôn ngữ dạng ONNX](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2) và đối chiếu SHA-256. Mô hình chạy trên CPU của máy chủ CrawlKit. Không cần API key. CrawlKit không gửi văn bản cho dịch vụ AI bên ngoài.
+
+1. Nhập URL danh sách. Nếu trang có ô tìm kiếm hay bộ lọc riêng, hãy dùng URL kết quả có sẵn các tham số đó.
+2. Điền **Mục tiêu tìm kiếm**, ví dụ *Tìm dự án giúp AI agent tự thanh toán hoặc xác minh danh tính*. Thêm từ khóa gợi ý `Agent Payment, Agent identity` nếu muốn. Nếu cần khớp chính xác một trong hai chuỗi, để trống mục tiêu và chọn **Khớp bất kỳ**.
+3. Chọn chế độ trích xuất, số lượt và các điều kiện bắt buộc. Nhấn **Bắt đầu thu thập**. Sau khi phân tích, bảng và tệp xuất dùng phương án xếp đầu. Nhấn **Dùng lại** để sao chép một phương án vào biểu mẫu, tắt AI và điều chỉnh trước khi chạy trên dữ liệu mới hoặc nhiều trang hơn.
+
+### Đọc điểm thử nghiệm
+
+- AI phân tích tối đa 160 mục duy nhất đầu tiên thỏa điều kiện loại trừ và URL. Mô hình đọc phần đầu tiêu đề và nội dung, giới hạn 128 token. Điểm tương đồng cosine từ 0,30 và ít nhất 60% điểm cao nhất được dùng để chọn các mục AI xem là liên quan.
+- Công cụ tạo ứng viên từ từ khóa gợi ý và cụm một hoặc hai từ trong mẫu. Nó so sánh cách khớp bất kỳ hoặc tất cả và phạm vi tiêu đề, nội dung, mọi trường. Có từ loại trừ thì phạm vi được giữ nguyên. Các thử nghiệm dùng lại mẫu đã đọc, không gửi hàng loạt truy vấn tới trang nguồn.
+- F1 trên thang 100 so sánh tập kết quả của bộ lọc với tập do AI chọn trên chính mẫu đó. Điểm cao chỉ thể hiện hai tập gần nhau. Hãy xem các dòng thực tế để kiểm tra độ phù hợp. Tối đa ba tập kết quả khác nhau được đề xuất. Mẫu nhỏ hoặc lệch chủ đề có thể tạo gợi ý kém.
+- AI không tự chỉnh tốc độ, số trang, selector, không tự điền ô tìm kiếm của website và không tìm trên toàn Internet. Nếu không tìm thấy mục liên quan, thử đổi mô tả, URL hoặc selector.
+
+## Xác minh thủ công trên máy cá nhân
+
+Trong mục **Trình duyệt**, chọn **Google Chrome có cửa sổ** nếu đã cài Google Chrome, hoặc **Chromium có cửa sổ**. Cửa sổ mở trên máy chạy máy chủ Python. Vì vậy hãy chạy ứng dụng cục bộ khi cần xác minh. Ứng dụng dùng phiên riêng, không mở hồ sơ Chrome cá nhân đang đăng nhập.
+
+Khi nhận diện trang xác minh, CrawlKit chuyển sang **Chờ xác minh**. Tự hoàn thành trong cửa sổ đó và giữ nguyên tab. CrawlKit chờ tối đa 5 phút mỗi lần trong giới hạn 15 phút của tác vụ, rồi tiếp tục khi trang cùng tên miền thoát khỏi trạng thái xác minh. Chế độ chạy ẩn dừng khi phát hiện yêu cầu này. Nếu trang từ chối truy cập hoặc báo lỗi liên tục, hãy dừng. Công cụ không giải hay vượt CAPTCHA. Việc nhận diện phụ thuộc vào tiêu đề và các phần tử hiển thị, có thể không khớp với mọi website.
+
 ## Thử trong một phút
 
 1. Nhấn **Dùng cấu hình mẫu**. Ứng dụng điền trang JavaScript [Quotes to Scrape](https://quotes.toscrape.com/js/), từ khóa `life` và giới hạn hai trang.

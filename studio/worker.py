@@ -16,6 +16,8 @@ from crawlee.storage_clients import MemoryStorageClient
 from playwright.async_api import Error as BrowserError
 
 from .model import Config, matches
+from .optimizer import SAMPLE, optimize
+from .setup_ai import ROOT
 
 EXTRACT = Path(__file__).with_name("extract.js").read_text(encoding="utf-8")
 NEXT = 'a[rel~="next"], li.next a, a.next, button.next, [aria-label="Next"], [aria-label="Next page"]'
@@ -47,7 +49,83 @@ async def public_url(url):
         return False
 
 
+async def verification(page, cfg, notify, status=200):
+    """Observe page state only. Never interact with a human verification widget."""
+
+    async def challenge():
+        title = (await page.title()).casefold()
+        if "access denied" in title:
+            raise ValueError("Trang từ chối truy cập.")
+        return (
+            any(
+                term in title
+                for term in (
+                    "human verification",
+                    "confirm you are human",
+                    "verify you are human",
+                    "just a moment",
+                    "captcha",
+                    "security check",
+                )
+            )
+            or await page.locator(
+                'iframe[title*="captcha" i], #amzn-captcha-verify-button'
+            ).first.is_visible()
+        )
+
+    if not await challenge():
+        if status >= 400:
+            raise ValueError(f"Trang trả về HTTP {status}. Đã dừng.")
+        return
+    if cfg.browser == "hidden":
+        raise ValueError(
+            "Trang cần xác minh. Chọn Chrome hoặc Chromium có cửa sổ trên máy của bạn."
+        )
+    host = urlsplit(page.url).hostname
+    notify(
+        phase="verification",
+        note="Hãy tự xác minh trong cửa sổ trình duyệt đang mở. Giữ nguyên tab, CrawlKit sẽ tiếp tục khi danh sách hiện ra.",
+    )
+    for _ in range(300):
+        await page.wait_for_timeout(1000)
+        if page.is_closed():
+            raise ValueError("Cửa sổ xác minh đã đóng.")
+        try:
+            if urlsplit(page.url).hostname != host:
+                raise ValueError("Đã rời tên miền đang xác minh.")
+            if not await challenge() and await page.title():
+                await page.wait_for_timeout(900)
+                if not await challenge() and urlsplit(page.url).hostname == host:
+                    notify(phase="running", note="")
+                    return
+        except BrowserError:
+            if page.is_closed():
+                raise ValueError("Cửa sổ xác minh đã đóng.") from None
+    raise ValueError("Hết 5 phút chờ xác minh. Chưa thể đọc trang.")
+
+
 async def crawl(cfg: Config, notify=emit):
+    from importlib.util import find_spec
+
+    if cfg.goal and (
+        not all(find_spec(m) for m in ("numpy", "onnxruntime", "tokenizers"))
+        or not all(
+            (ROOT / f).is_file() for f in ("tokenizer.json", "model_quantized.onnx")
+        )
+    ):
+        raise ValueError(
+            "Cần cài AI cục bộ theo hướng dẫn README trước khi nhập mục tiêu."
+        )
+    if (
+        cfg.browser != "hidden"
+        and sys.platform.startswith("linux")
+        and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY"))
+    ):
+        raise ValueError(
+            "Máy chủ không có màn hình. Hãy chạy CrawlKit trên máy cá nhân để mở cửa sổ."
+        )
+    sample = []
+    eligible = cfg.model_copy(update={"keywords": []})
     start = str(cfg.url)
     if not await public_url(start):
         raise ValueError(
@@ -56,7 +134,11 @@ async def crawl(cfg: Config, notify=emit):
     exe = os.getenv("CHROMIUM_PATH")
     crawler = PlaywrightCrawler(
         storage_client=MemoryStorageClient(),
-        browser_launch_options={"executable_path": exe} if exe else {},
+        headless=cfg.browser == "hidden",
+        browser_launch_options={"channel": "chrome"}
+        if cfg.browser == "chrome"
+        else ({"executable_path": exe} if exe else {}),
+        ignore_http_error_status_codes=[403, 405, 503],
         browser_new_context_options={
             "service_workers": "block",
             "accept_downloads": False,
@@ -64,18 +146,19 @@ async def crawl(cfg: Config, notify=emit):
         fingerprint_generator=None,
         use_session_pool=False,
         retry_on_blocked=False,
-        use_incognito_pages=True,
+        use_incognito_pages=cfg.browser == "hidden",
         respect_robots_txt_file=True,
         max_request_retries=0,
         max_requests_per_crawl=cfg.pages,
         concurrency_settings=ConcurrencySettings(max_concurrency=1),
         navigation_timeout=timedelta(seconds=35),
-        request_handler_timeout=timedelta(seconds=cfg.pages * 22 + 30),
+        request_handler_timeout=timedelta(seconds=cfg.pages * 22 + 350),
         goto_options={"wait_until": "domcontentloaded"},
         configure_logging=False,
     )
     seen = set()
     visited = set()
+    prepared = set()
     pages = 0
     kept = 0
     errors = []
@@ -91,6 +174,9 @@ async def crawl(cfg: Config, notify=emit):
                 return await route.abort()
             await route.continue_()
 
+        if ctx.page.context in prepared:
+            return
+        prepared.add(ctx.page.context)
         await ctx.page.context.route("**/*", guard)
         await ctx.page.context.route_web_socket("**/*", lambda ws: ws.close())
 
@@ -107,9 +193,8 @@ async def crawl(cfg: Config, notify=emit):
         domain = urlsplit(page.url).hostname
         visited.add(page.url)
         try:
-            if ctx.response.status >= 400:
-                raise ValueError(f"Trang trả về HTTP {ctx.response.status}. Đã dừng.")
             await page.wait_for_timeout(800)
+            await verification(page, cfg, notify, ctx.response.status)
             if cfg.mode != "custom":
                 try:
                     await page.wait_for_load_state("networkidle", timeout=2500)
@@ -125,20 +210,7 @@ async def crawl(cfg: Config, notify=emit):
                     raise ValueError(
                         "Đã dừng vì liên kết phân trang chuyển sang tên miền khác."
                     )
-                title = (await page.title()).casefold()
-                if any(
-                    s in title
-                    for s in (
-                        "human verification",
-                        "confirm you are human",
-                        "just a moment",
-                        "captcha",
-                        "access denied",
-                    )
-                ):
-                    raise ValueError(
-                        "Website yêu cầu xác minh hoặc từ chối truy cập. Đã dừng."
-                    )
+                await verification(page, cfg, notify)
                 rows = await page.evaluate(EXTRACT, params)
                 if not rows:
                     raise ValueError(
@@ -154,13 +226,20 @@ async def crawl(cfg: Config, notify=emit):
                     if key in seen:
                         continue
                     seen.add(key)
-                    if matches(row, cfg):
+                    if cfg.goal:
+                        if matches(row, eligible):
+                            sample.append(row)
+                        if len(sample) >= SAMPLE:
+                            break
+                    elif matches(row, cfg):
                         fresh.append(row)
                         kept += 1
                     if kept >= LIMIT:
                         break
                 pages += 1
                 notify(pages=pages, scanned=len(seen), rows=fresh)
+                if len(sample) >= SAMPLE:
+                    return
                 if kept >= LIMIT:
                     notify(note="Đã đạt giới hạn 2.000 kết quả.")
                     return
@@ -195,6 +274,7 @@ async def crawl(cfg: Config, notify=emit):
                     await button.click(timeout=5000)
                 for _ in range(12):
                     await page.wait_for_timeout(500)
+                    await verification(page, cfg, notify)
                     changed = await page.evaluate(EXTRACT, params)
                     if changed and changed != rows:
                         await page.wait_for_timeout(400)
@@ -214,6 +294,18 @@ async def crawl(cfg: Config, notify=emit):
         raise ValueError(errors[0])
     if not pages:
         raise ValueError("Trang bị bỏ qua. Kiểm tra robots.txt và quyền truy cập.")
+
+    if cfg.goal:
+        notify(phase="analyzing", note="Đang so sánh các bộ lọc trên mẫu đã đọc…")
+        results, report = optimize(cfg, sample)
+        notify(
+            phase="running",
+            pages=pages,
+            scanned=len(seen),
+            rows=results,
+            report=report,
+            note=report.get("reason", ""),
+        )
 
 
 if __name__ == "__main__":

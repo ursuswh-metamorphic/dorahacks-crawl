@@ -20,6 +20,8 @@ Selector = Annotated[str, Field(max_length=300)]
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     url: HttpUrl
+    browser: Literal["hidden", "chromium", "chrome"] = "hidden"
+    goal: str = Field("", max_length=500)
     keywords: list[Term] = Field(default_factory=list, max_length=30)
     match: Literal["any", "all"] = "any"
     scope: Literal["title", "text", "url", "all"] = "all"

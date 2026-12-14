@@ -24,6 +24,8 @@ class Job:
     scanned: int = 0
     rows: list[dict] = field(default_factory=list)
     note: str = ""
+    report: dict | None = None
+    phase: str = "running"
     task: asyncio.Task | None = None
 
     async def run(self, cfg):
@@ -42,6 +44,13 @@ class Job:
                         if k.upper()
                         in {
                             "PATH",
+                            "DISPLAY",
+                            "XAUTHORITY",
+                            "WAYLAND_DISPLAY",
+                            "XDG_RUNTIME_DIR",
+                            "PROGRAMFILES",
+                            "PROGRAMFILES(X86)",
+                            "SYSTEMDRIVE",
                             "HOME",
                             "USER",
                             "LANG",
@@ -74,6 +83,10 @@ class Job:
                 proc.stdin.close()
                 async for line in proc.stdout:
                     msg = json.loads(line)
+                    if "phase" in msg:
+                        self.phase = msg["phase"]
+                    if "report" in msg:
+                        self.report = msg["report"]
                     if "error" in msg:
                         self.status = "error"
                         self.note = msg["error"]
@@ -160,7 +173,8 @@ async def start(cfg: Config):
 async def progress(key: str, offset: int = Query(0, ge=0)):
     job = get_job(key)
     return {
-        "status": job.status,
+        "status": job.phase if job.status == "running" else job.status,
+        "report": job.report,
         "pages": job.pages,
         "scanned": job.scanned,
         "count": len(job.rows),

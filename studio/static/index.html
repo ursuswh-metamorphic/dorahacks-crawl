@@ -54,6 +54,19 @@
                 maxlength="2048"
               />
             </div>
+            <label for="goal" class="ai-label"
+              >Mục tiêu tìm kiếm <span>AI cục bộ</span></label
+            >
+            <textarea
+              id="goal"
+              rows="3"
+              maxlength="500"
+              placeholder="Ví dụ: Tìm dự án thanh toán hoặc định danh cho AI agent"
+            ></textarea>
+            <p class="hint">
+              Nhập mục tiêu để AI thử bộ lọc trên tối đa 160 mục. Để trống để
+              lọc thủ công.
+            </p>
             <label for="keywords">Từ khóa <span> (tùy chọn)</span></label>
             <div class="input">
               <i data-icon="search"></i
@@ -121,6 +134,16 @@
                 </select>
               </div>
             </div>
+            <label for="browser">Trình duyệt</label>
+            <select id="browser">
+              <option value="hidden">Chromium chạy ẩn</option>
+              <option value="chromium">Chromium có cửa sổ</option>
+              <option value="chrome">Google Chrome có cửa sổ</option>
+            </select>
+            <p class="hint" id="manualHint" hidden>
+              Cửa sổ mở trên máy chạy CrawlKit. Nếu được yêu cầu, hãy tự xác
+              minh trong 5 phút. Không đóng tab.
+            </p>
             <details id="filters">
               <summary>
                 <i data-icon="filter"></i>Bộ lọc nâng cao<i
@@ -196,6 +219,7 @@
                 <i data-icon="download"></i>JSON
               </button>
             </div>
+            <section id="report" hidden></section>
             <p id="note" role="status" hidden></p>
             <div id="empty">
               <img src="/empty.svg" alt="" />
@@ -242,6 +266,20 @@
         <button class="push" id="close" aria-label="Đóng">×</button>
       </div>
       <article>
+        <h3>Tìm theo mục tiêu</h3>
+        <p>
+          Chạy python -m studio.setup_ai sau khi cài requirements-ai.txt. Khi có
+          mục tiêu, từ khóa nhập tay là gợi ý. AI xếp hạng theo nghĩa rồi thử từ
+          khóa, cách khớp và phạm vi. Kết quả của bộ lọc đứng đầu được hiển thị
+          và xuất tệp. Để lọc chính xác, bỏ trống mục tiêu.
+        </p>
+        <h3>Xác minh thủ công</h3>
+        <p>
+          Chọn trình duyệt có cửa sổ khi chạy trên máy cá nhân. Google Chrome
+          cần được cài trên máy đó. CrawlKit đợi trang xác minh chuyển về nội
+          dung và tiếp tục trong phiên đang mở. Nếu trang báo lỗi, bạn có thể
+          dừng tác vụ.
+        </p>
         <h3>1. Chọn nguồn</h3>
         <p>
           Dán URL đầy đủ của trang danh sách, gồm các tham số lọc nếu có. Chế độ

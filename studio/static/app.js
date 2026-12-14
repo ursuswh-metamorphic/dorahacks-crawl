@@ -29,6 +29,7 @@ for (const el of document.querySelectorAll("i[data-icon]")) {
     paths[el.dataset.icon] +
     '"/></svg>';
 }
+let activeConfig;
 let key,
   rows = [],
   index = 0,
@@ -48,6 +49,8 @@ function options() {
     delay: +$("delay").value,
   };
   for (const id of [
+    "goal",
+    "browser",
     "mode",
     "item",
     "url",
@@ -63,6 +66,7 @@ function options() {
   return cfg;
 }
 function toggle() {
+  $("manualHint").hidden = $("browser").value === "hidden";
   $("selectors").hidden = $("mode").value !== "custom";
   $("item").required = !$("selectors").hidden;
   $("nextBox").hidden = $("pagination").value === "scroll";
@@ -89,7 +93,7 @@ function sample() {
   });
   $("url").focus();
 }
-$("mode").onchange = $("pagination").onchange = toggle;
+$("browser").onchange = $("mode").onchange = $("pagination").onchange = toggle;
 $("config").onreset = () => {
   setTimeout(toggle);
   $("filters").open = false;
@@ -175,8 +179,76 @@ for (const fmt of ["csv", "json"])
   $(fmt).onclick = () => {
     location.href = "/api/jobs/" + key + "/export/" + fmt;
   };
-function update({ status, pages, scanned, note }) {
-  running = status === "running";
+function displayReport(report) {
+  const box = $("report");
+  box.hidden = !report?.trials?.length;
+  if (box.hidden) return;
+  box.replaceChildren(
+    element("h3", "Bộ lọc AI đề xuất"),
+    element(
+      "p",
+      report.tested +
+        " cấu hình trên " +
+        report.size +
+        " mục · AI đánh giá " +
+        report.relevant +
+        " mục liên quan.",
+    ),
+  );
+  const scopes = {
+    title: "Tiêu đề",
+    text: "Nội dung",
+    all: "Mọi trường",
+    url: "URL",
+  };
+  for (const [i, t] of report.trials.entries()) {
+    const entry = element("div", "");
+    const copy = element("button", "Dùng lại");
+    copy.type = "button";
+    copy.disabled = running;
+    copy.onclick = () => {
+      const cfg = activeConfig;
+      fill({
+        ...cfg,
+        goal: "",
+        keywords: t.keywords,
+        match: t.match,
+        scope: t.scope,
+      });
+      $("filters").open = true;
+      $("keywords").focus();
+    };
+    const description = element("div", "");
+    description.append(
+      element(
+        "strong",
+        (i === 0 ? "Đang áp dụng · " : "") + t.keywords.join(", "),
+      ),
+      element(
+        "p",
+        scopes[t.scope] +
+          " · " +
+          (t.match === "all" ? "Tất cả" : "Bất kỳ") +
+          " · " +
+          t.count +
+          " mục · F1 " +
+          t.score +
+          "/100",
+      ),
+    );
+    entry.append(description, copy);
+    box.append(entry);
+  }
+  box.append(
+    element(
+      "p",
+      "F1 đo mức khớp với đánh giá AI trên mẫu này. Hãy kiểm tra vài dòng trước khi dùng lại bộ lọc.",
+    ),
+  );
+}
+function update({ status, pages, scanned, note, report }) {
+  running = ["running", "verification", "analyzing"].includes(status);
+  displayReport(report);
   $("controls").disabled =
     $("resetForm").disabled =
     $("demo").disabled =
@@ -187,6 +259,8 @@ function update({ status, pages, scanned, note }) {
   $("scanned").textContent = scanned;
   $("status").className = "status " + status;
   $("status").textContent = {
+    verification: "Chờ xác minh",
+    analyzing: "Phân tích AI",
     running: "Đang quét",
     done: "Hoàn tất",
     error: "Có lỗi",
@@ -194,6 +268,8 @@ function update({ status, pages, scanned, note }) {
   }[status];
   $("sample").hidden = running;
   $("headline").textContent = {
+    verification: "Cần bạn xác minh trong trình duyệt",
+    analyzing: "AI đang thử các bộ lọc",
     running: "Đang thu thập dữ liệu…",
     done: "Không có kết quả khớp",
     error: "Không thể thu thập",
@@ -250,6 +326,7 @@ $("config").onsubmit = async (e) => {
   try {
     const cfg = options();
     const job = await api("", "POST", cfg);
+    activeConfig = cfg;
     key = job.id;
     rows = [];
     index = 0;
@@ -276,6 +353,7 @@ $("stop").onclick = async () => {
 try {
   const last = JSON.parse(sessionStorage.getItem("last"));
   if (last) {
+    activeConfig = last.cfg;
     key = last.key;
     fill(last.cfg);
     update({ status: "running", pages: 0, scanned: 0 });
