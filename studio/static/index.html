@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CrawlKit · Thu thập dữ liệu web</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <div class="brand"><img src="/logo.svg" alt="" />CrawlKit</div>
+        <span class="push"></span>
+        <button id="help"><i data-icon="book"></i>Hướng dẫn</button>
+        <span class="sep"></span>
+        <a
+          class="github"
+          href="https://github.com/ursuswh-metamorphic/dorahacks-crawl"
+          target="_blank"
+          rel="noopener noreferrer"
+          ><i data-icon="github"></i>GitHub<i data-icon="external"></i
+        ></a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>Thu thập dữ liệu web</h1>
+          <p>Quét trang web, lọc nội dung và xuất dữ liệu theo nhu cầu.</p>
+        </div>
+        <div class="status" role="status" id="status">Sẵn sàng</div>
+      </div>
+      <div class="layout">
+        <form class="card" id="config">
+          <div class="top">
+            <i data-icon="settings"></i>
+            <h2>Cấu hình</h2>
+            <button class="small push" type="reset" id="resetForm">
+              <i data-icon="reset"></i>Đặt lại
+            </button>
+          </div>
+          <fieldset id="controls">
+            <label for="url">URL trang web <b>*</b></label>
+            <div class="input">
+              <i data-icon="globe"></i
+              ><input
+                required
+                type="url"
+                id="url"
+                placeholder="https://example.com"
+                pattern="https?://.+"
+                maxlength="2048"
+              />
+            </div>
+            <label for="keywords">Từ khóa <span> (tùy chọn)</span></label>
+            <div class="input">
+              <i data-icon="search"></i
+              ><input
+                id="keywords"
+                placeholder="Ví dụ: AI, blockchain, fintech"
+                maxlength="1500"
+              />
+            </div>
+            <p class="hint">Phân tách các từ khóa bằng dấu phẩy.</p>
+            <div class="segment">
+              <label
+                ><input type="radio" name="match" value="any" checked /><span
+                  >Khớp bất kỳ</span
+                ></label
+              >
+              <label
+                ><input type="radio" name="match" value="all" /><span
+                  >Khớp tất cả</span
+                ></label
+              >
+            </div>
+            <label for="mode">Nội dung cần lấy</label>
+            <select id="mode">
+              <option value="auto">Tự động nhận diện</option>
+              <option value="links">Tất cả liên kết</option>
+              <option value="custom">Tùy chỉnh bằng CSS selector</option>
+            </select>
+            <div id="selectors" hidden>
+              <label for="item">Selector từng mục <b>*</b></label
+              ><input id="item" placeholder=".product" maxlength="300" />
+              <label for="title">Tiêu đề</label
+              ><input id="title" placeholder="h2" maxlength="300" />
+              <label for="text">Nội dung</label
+              ><input id="text" placeholder=".description" maxlength="300" />
+              <label for="link">Liên kết</label
+              ><input id="link" placeholder="a[href]" maxlength="300" />
+            </div>
+            <div class="two">
+              <div>
+                <label for="pages">Số trang tối đa</label>
+                <div class="stepper">
+                  <button id="minus" type="button" aria-label="Giảm số trang">
+                    −</button
+                  ><input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value="1"
+                    id="pages"
+                    required
+                  /><button id="plus" type="button" aria-label="Tăng số trang">
+                    +
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label for="delay">Thời gian chờ</label
+                ><select id="delay">
+                  <option value="1">1 giây</option>
+                  <option value="2" selected>2 giây</option>
+                  <option value="3">3 giây</option>
+                  <option value="5">5 giây</option>
+                  <option value="10">10 giây</option>
+                </select>
+              </div>
+            </div>
+            <details id="filters">
+              <summary>
+                <i data-icon="filter"></i>Bộ lọc nâng cao<i
+                  data-icon="down"
+                  class="push"
+                ></i>
+              </summary>
+              <label for="scope">Tìm từ khóa trong</label>
+              <select id="scope">
+                <option value="all">Tiêu đề, nội dung và URL</option>
+                <option value="title">Tiêu đề</option>
+                <option value="text">Nội dung</option>
+                <option value="url">URL liên kết</option>
+              </select>
+              <label for="exclude">Từ khóa loại trừ</label
+              ><input
+                id="exclude"
+                placeholder="Ví dụ: quảng cáo, tuyển dụng"
+                maxlength="1500"
+              />
+              <label for="url_contains">URL liên kết phải chứa</label
+              ><input
+                id="url_contains"
+                placeholder="Ví dụ: github.com/"
+                maxlength="300"
+              />
+              <label for="pagination">Cách tải thêm</label>
+              <select id="pagination">
+                <option value="next">Trang sau hoặc nút tải thêm</option>
+                <option value="scroll">Cuộn xuống</option>
+              </select>
+              <div id="nextBox">
+                <label for="next_selector">Selector nút trang sau</label
+                ><input
+                  id="next_selector"
+                  placeholder="Tự động, hoặc nhập .next a"
+                  maxlength="300"
+                />
+              </div>
+            </details>
+          </fieldset>
+          <p id="formError" role="alert" hidden></p>
+          <button class="primary" id="run">
+            <i data-icon="play"></i>Bắt đầu thu thập
+          </button>
+          <button type="button" class="primary stop" id="stop" hidden>
+            <i data-icon="stop"></i>Dừng thu thập
+          </button>
+        </form>
+        <section class="output">
+          <div class="metrics">
+            <div class="card">
+              <i data-icon="files"></i>
+              <div>Trang đã quét<strong id="scannedPages">0</strong></div>
+            </div>
+            <div class="card">
+              <i data-icon="database"></i>
+              <div>Mục đã đọc<strong id="scanned">0</strong></div>
+            </div>
+            <div class="card">
+              <i data-icon="check"></i>
+              <div>Kết quả khớp<strong id="matched">0</strong></div>
+            </div>
+          </div>
+          <div class="card results">
+            <div class="top">
+              <i data-icon="table"></i>
+              <h2>Kết quả</h2>
+              <span class="push"></span>
+              <button class="outline" id="csv" disabled>
+                <i data-icon="download"></i>CSV</button
+              ><button class="outline" id="json" disabled>
+                <i data-icon="download"></i>JSON
+              </button>
+            </div>
+            <p id="note" role="status" hidden></p>
+            <div id="empty">
+              <img src="/empty.svg" alt="" />
+              <h3 id="headline">Chưa có dữ liệu</h3>
+              <p id="message">
+                Nhập URL và bắt đầu thu thập để xem kết quả tại đây.
+              </p>
+              <button id="sample">
+                <i data-icon="flask"></i>Dùng cấu hình mẫu
+              </button>
+            </div>
+            <div id="data" hidden>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Tiêu đề</th>
+                      <th>Nội dung</th>
+                      <th>Liên kết</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="pager">
+                <span id="range"></span
+                ><button id="prev" class="outline push" aria-label="Trước">
+                  ‹</button
+                ><button id="next" class="outline" aria-label="Sau">›</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <i data-icon="shield"></i>Chỉ thu thập dữ liệu công khai mà bạn được
+        phép sử dụng.
+      </footer>
+    </main>
+    <dialog id="guide">
+      <div class="top">
+        <h2>Hướng dẫn sử dụng</h2>
+        <button class="push" id="close" aria-label="Đóng">×</button>
+      </div>
+      <article>
+        <h3>1. Chọn nguồn</h3>
+        <p>
+          Dán URL đầy đủ của trang danh sách, gồm các tham số lọc nếu có. Chế độ
+          tự động tìm bài viết, thẻ, dòng bảng hoặc liên kết. Chọn “Tất cả liên
+          kết” để lấy thẻ a có URL web.
+        </p>
+        <h3>2. Lọc dữ liệu</h3>
+        <p>
+          Tách các cụm bằng dấu phẩy. “Bất kỳ” cần một cụm, “Tất cả” cần mọi
+          cụm. Tìm chuỗi con không phân biệt hoa thường, có phân biệt dấu. Từ
+          loại trừ áp dụng trong cùng phạm vi. Để trống để lấy mọi mục.
+        </p>
+        <h3>3. Tùy chỉnh trang động</h3>
+        <p>
+          Dùng Inspect để tìm CSS selector lặp lại cho mỗi mục, sau đó chọn các
+          phần tử con. Ví dụ với Quotes to Scrape, nhập <code>.quote</code>,
+          <code>.author</code> và <code>.text</code>. Số trang cũng là số lượt
+          tối đa khi cuộn hoặc bấm tải thêm. Thời gian chờ áp dụng giữa các
+          lượt.
+        </p>
+        <h3>4. Xem và tải xuống</h3>
+        <p>
+          Chọn một dòng để xem chi tiết. CSV và JSON gồm tất cả kết quả khớp,
+          tối đa 2.000 mục. Tải xuống trước khi tắt máy chủ. Tác vụ tự dừng sau
+          15 phút. Trang cần đăng nhập hoặc CAPTCHA có thể không đọc được.
+        </p>
+        <button class="primary" id="demo">Dùng cấu hình mẫu</button>
+      </article>
+    </dialog>
+    <dialog id="detail">
+      <div class="top">
+        <h2>Chi tiết kết quả</h2>
+        <button class="push" id="dismiss" aria-label="Đóng">×</button>
+      </div>
+      <article id="content"></article>
+    </dialog>
+  </body>
+</html>
