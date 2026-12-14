@@ -41,6 +41,13 @@ const terms = (id) =>
     .map((s) => s.trim())
     .filter(Boolean);
 function options() {
+  if ($("preset").value === "dora")
+    return {
+      all_builds: true,
+      url: "https://dorahacks.io/build",
+      browser: $("browser").value,
+      delay: 2,
+    };
   const cfg = {
     match: $("config").elements.match.value,
     keywords: terms("keywords"),
@@ -65,7 +72,16 @@ function options() {
     cfg[id] = $(id).value.trim();
   return cfg;
 }
+$("preset").onchange = () => {
+  if ($("preset").value === "dora") $("browser").value = "chromium";
+  toggle();
+};
 function toggle() {
+  const dora = $("preset").value === "dora";
+  $("standard").hidden = $("filters").hidden = dora;
+  $("doraHint").hidden = !dora;
+  for (const control of $("standard").querySelectorAll("input,select,textarea"))
+    control.disabled = dora;
   $("manualHint").hidden = $("browser").value === "hidden";
   $("selectors").hidden = $("mode").value !== "custom";
   $("item").required = !$("selectors").hidden;
@@ -74,7 +90,8 @@ function toggle() {
 function fill(cfg) {
   $("config").reset();
   for (const [k, v] of Object.entries(cfg)) {
-    if (k === "match") $("config").elements.match.value = v;
+    if (k === "all_builds") $("preset").value = v ? "dora" : "standard";
+    else if (k === "match") $("config").elements.match.value = v;
     else if ($(k)) $(k).value = Array.isArray(v) ? v.join(", ") : v;
   }
   toggle();
@@ -125,6 +142,32 @@ function detail(row) {
     element("h3", row.title || "Không có tiêu đề"),
     element("p", row.text || "—"),
   );
+  if (row.github_status) {
+    article.append(
+      element("h3", "Phân loại"),
+      element(
+        "p",
+        [
+          row.agent_payment === "1" ? "Agent Payment" : "",
+          row.agent_identity === "1" ? "Agent Identity" : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+      element("h3", "GitHub"),
+    );
+    if (row.github)
+      for (const url of row.github.split(" | ")) article.append(anchor(url));
+    else
+      article.append(
+        element(
+          "p",
+          row.github_status === "not_listed"
+            ? "Không thấy repo trên trang"
+            : "Chưa đọc được chi tiết",
+        ),
+      );
+  }
   if (row.url) article.append(element("h3", "Liên kết"), anchor(row.url));
   article.append(element("h3", "Trang nguồn"), anchor(row.source));
   $("detail").showModal();
@@ -165,7 +208,7 @@ function render() {
   $("data").hidden = !rows.length;
   $("empty").hidden = !!rows.length;
   $("matched").textContent = rows.length;
-  $("json").disabled = $("csv").disabled = !rows.length || running;
+  $("json").disabled = $("csv").disabled = !rows.length || (running && !activeConfig?.all_builds);
 }
 $("prev").onclick = () => {
   index--;

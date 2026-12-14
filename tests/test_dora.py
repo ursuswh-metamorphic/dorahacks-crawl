@@ -1,0 +1,84 @@
+import asyncio
+import csv
+import io
+import os
+
+from playwright.async_api import async_playwright
+
+from studio.dora import SOURCE, classify, github, scan
+from studio.model import Config, export
+
+
+def test_filter():
+    assert classify("AI trading agent did three swaps") == (False, False)
+    assert classify("AI agent wallet with on-chain spending limits") == (True, False)
+    assert classify("Agent payments checked against agent identity") == (True, True)
+    assert classify("DID for autonomous AI agents") == (False, True)
+    assert classify("Identity verification for human voters") == (False, False)
+    assert (
+        github(
+            [
+                "https://github.com/acme/repo/tree/main",
+                "https://github.com/acme/repo.git",
+                "https://github.com/acme",
+                "https://github.com.evil.com/foo/bar",
+            ]
+        )
+        == "https://github.com/acme/repo"
+    )
+
+
+def test_all_builds(tmp_path):
+    async def test():
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(
+                executable_path=os.environ.get("CHROMIUM_PATH")
+            )
+            context = await browser.new_context()
+            page = await context.new_page()
+            cards = "".join(
+                f'<a href="/build/{i}">Travel guide {i}</a>' for i in range(1, 162)
+            )
+            html = (
+                """<button onclick="document.querySelector('main').hidden=false;document.querySelector('aside').remove()">All Builds 162</button>
+            <aside><a href="/build/999">Winning only</a></aside>
+            <main hidden>"""
+                + cards
+                + """<a href="/build/162">AI Agent Payment</a><a href="/build/162">duplicate</a></main>"""
+            )
+
+            async def serve(route):
+                await route.fulfill(
+                    content_type="text/html",
+                    body=html
+                    if route.request.url == SOURCE
+                    else '<main>Agent payment for autonomous agents with spending limits and verified identity<a href="https://github.com/demo/pay">GitHub</a></main>',
+                )
+
+            await page.context.route("**/*", serve)
+            await page.goto(SOURCE)
+            events = []
+
+            async def verify(*args):
+                pass
+
+            await scan(
+                page,
+                Config(url=SOURCE, all_builds=True),
+                lambda **x: events.append(x),
+                verify,
+                tmp_path,
+            )
+            assert events[0]["scanned"] == 162
+            rows = [r for event in events for r in event.get("rows", [])]
+            assert len(rows) == 1
+            assert rows[0]["github"] == "https://github.com/demo/pay"
+            assert (
+                list(
+                    csv.DictReader(io.StringIO(export(rows, "csv").decode("utf-8-sig")))
+                )
+                == rows
+            )
+            await browser.close()
+
+    asyncio.run(test())

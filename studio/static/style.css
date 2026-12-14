@@ -833,3 +833,10 @@ textarea::placeholder {
     position: static;
   }
 }
+
+#standard {
+  margin-top: 18px;
+}
+.preset-label {
+  margin-top: 0;
+}

@@ -31,7 +31,7 @@ class Job:
     async def run(self, cfg):
         proc = None
         try:
-            async with asyncio.timeout(900):
+            async with asyncio.timeout(None if cfg.all_builds else 900):
                 proc = await asyncio.create_subprocess_exec(
                     sys.executable,
                     "-X",

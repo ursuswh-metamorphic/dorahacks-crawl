@@ -42,96 +42,112 @@
             </button>
           </div>
           <fieldset id="controls">
-            <label for="url">URL trang web <b>*</b></label>
-            <div class="input">
-              <i data-icon="globe"></i
-              ><input
-                required
-                type="url"
-                id="url"
-                placeholder="https://example.com"
-                pattern="https?://.+"
-                maxlength="2048"
-              />
-            </div>
-            <label for="goal" class="ai-label"
-              >Mục tiêu tìm kiếm <span>AI cục bộ</span></label
-            >
-            <textarea
-              id="goal"
-              rows="3"
-              maxlength="500"
-              placeholder="Ví dụ: Tìm dự án thanh toán hoặc định danh cho AI agent"
-            ></textarea>
-            <p class="hint">
-              Nhập mục tiêu để AI thử bộ lọc trên tối đa 160 mục. Để trống để
-              lọc thủ công.
-            </p>
-            <label for="keywords">Từ khóa <span> (tùy chọn)</span></label>
-            <div class="input">
-              <i data-icon="search"></i
-              ><input
-                id="keywords"
-                placeholder="Ví dụ: AI, blockchain, fintech"
-                maxlength="1500"
-              />
-            </div>
-            <p class="hint">Phân tách các từ khóa bằng dấu phẩy.</p>
-            <div class="segment">
-              <label
-                ><input type="radio" name="match" value="any" checked /><span
-                  >Khớp bất kỳ</span
-                ></label
-              >
-              <label
-                ><input type="radio" name="match" value="all" /><span
-                  >Khớp tất cả</span
-                ></label
-              >
-            </div>
-            <label for="mode">Nội dung cần lấy</label>
-            <select id="mode">
-              <option value="auto">Tự động nhận diện</option>
-              <option value="links">Tất cả liên kết</option>
-              <option value="custom">Tùy chỉnh bằng CSS selector</option>
+            <label for="preset" class="preset-label">Nguồn dữ liệu</label>
+            <select id="preset">
+              <option value="standard">Trang web tùy chọn</option>
+              <option value="dora">DoraHacks · All Builds</option>
             </select>
-            <div id="selectors" hidden>
-              <label for="item">Selector từng mục <b>*</b></label
-              ><input id="item" placeholder=".product" maxlength="300" />
-              <label for="title">Tiêu đề</label
-              ><input id="title" placeholder="h2" maxlength="300" />
-              <label for="text">Nội dung</label
-              ><input id="text" placeholder=".description" maxlength="300" />
-              <label for="link">Liên kết</label
-              ><input id="link" placeholder="a[href]" maxlength="300" />
-            </div>
-            <div class="two">
-              <div>
-                <label for="pages">Số trang tối đa</label>
-                <div class="stepper">
-                  <button id="minus" type="button" aria-label="Giảm số trang">
-                    −</button
-                  ><input
-                    type="number"
-                    min="1"
-                    max="20"
-                    value="1"
-                    id="pages"
-                    required
-                  /><button id="plus" type="button" aria-label="Tăng số trang">
-                    +
-                  </button>
-                </div>
+            <p class="hint" id="doraHint" hidden>
+              Quét đến cuối danh sách, phân loại Agent Payment và Agent
+              Identity, tìm GitHub trên trang chi tiết. Không giới hạn 160 mục.
+              Có thể mất nhiều giờ.
+            </p>
+            <div id="standard">
+              <label for="url">URL trang web <b>*</b></label>
+              <div class="input">
+                <i data-icon="globe"></i
+                ><input
+                  required
+                  type="url"
+                  id="url"
+                  placeholder="https://example.com"
+                  pattern="https?://.+"
+                  maxlength="2048"
+                />
               </div>
-              <div>
-                <label for="delay">Thời gian chờ</label
-                ><select id="delay">
-                  <option value="1">1 giây</option>
-                  <option value="2" selected>2 giây</option>
-                  <option value="3">3 giây</option>
-                  <option value="5">5 giây</option>
-                  <option value="10">10 giây</option>
-                </select>
+              <label for="goal" class="ai-label"
+                >Mục tiêu tìm kiếm <span>AI cục bộ</span></label
+              >
+              <textarea
+                id="goal"
+                rows="3"
+                maxlength="500"
+                placeholder="Ví dụ: Tìm dự án thanh toán hoặc định danh cho AI agent"
+              ></textarea>
+              <p class="hint">
+                Nhập mục tiêu để AI thử bộ lọc trên tối đa 160 mục. Để trống để
+                lọc thủ công.
+              </p>
+              <label for="keywords">Từ khóa <span> (tùy chọn)</span></label>
+              <div class="input">
+                <i data-icon="search"></i
+                ><input
+                  id="keywords"
+                  placeholder="Ví dụ: AI, blockchain, fintech"
+                  maxlength="1500"
+                />
+              </div>
+              <p class="hint">Phân tách các từ khóa bằng dấu phẩy.</p>
+              <div class="segment">
+                <label
+                  ><input type="radio" name="match" value="any" checked /><span
+                    >Khớp bất kỳ</span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="match" value="all" /><span
+                    >Khớp tất cả</span
+                  ></label
+                >
+              </div>
+              <label for="mode">Nội dung cần lấy</label>
+              <select id="mode">
+                <option value="auto">Tự động nhận diện</option>
+                <option value="links">Tất cả liên kết</option>
+                <option value="custom">Tùy chỉnh bằng CSS selector</option>
+              </select>
+              <div id="selectors" hidden>
+                <label for="item">Selector từng mục <b>*</b></label
+                ><input id="item" placeholder=".product" maxlength="300" />
+                <label for="title">Tiêu đề</label
+                ><input id="title" placeholder="h2" maxlength="300" />
+                <label for="text">Nội dung</label
+                ><input id="text" placeholder=".description" maxlength="300" />
+                <label for="link">Liên kết</label
+                ><input id="link" placeholder="a[href]" maxlength="300" />
+              </div>
+              <div class="two">
+                <div>
+                  <label for="pages">Số trang tối đa</label>
+                  <div class="stepper">
+                    <button id="minus" type="button" aria-label="Giảm số trang">
+                      −</button
+                    ><input
+                      type="number"
+                      min="1"
+                      max="20"
+                      value="1"
+                      id="pages"
+                      required
+                    /><button
+                      id="plus"
+                      type="button"
+                      aria-label="Tăng số trang"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label for="delay">Thời gian chờ</label
+                  ><select id="delay">
+                    <option value="1">1 giây</option>
+                    <option value="2" selected>2 giây</option>
+                    <option value="3">3 giây</option>
+                    <option value="5">5 giây</option>
+                    <option value="10">10 giây</option>
+                  </select>
+                </div>
               </div>
             </div>
             <label for="browser">Trình duyệt</label>

@@ -21,6 +21,7 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     url: HttpUrl
     browser: Literal["hidden", "chromium", "chrome"] = "hidden"
+    all_builds: bool = False
     goal: str = Field("", max_length=500)
     keywords: list[Term] = Field(default_factory=list, max_length=30)
     match: Literal["any", "all"] = "any"
@@ -48,6 +49,8 @@ class Config(BaseModel):
 
     @model_validator(mode="after")
     def require_item(self):
+        if self.all_builds and str(self.url) != "https://dorahacks.io/build":
+            raise ValueError("All Builds chỉ hỗ trợ https://dorahacks.io/build")
         if self.mode == "custom" and not self.item:
             raise ValueError("Hãy nhập CSS selector của từng mục.")
         return self
@@ -74,6 +77,14 @@ def export(rows, fmt):
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer)
     fields = ("title", "text", "url", "source")
+    if rows and "github" in rows[0]:
+        fields += (
+            "agent_payment",
+            "agent_identity",
+            "github",
+            "github_status",
+            "evidence",
+        )
     writer.writerow(fields)
     for row in rows:
         writer.writerow(

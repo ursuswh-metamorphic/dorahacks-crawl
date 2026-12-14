@@ -107,10 +107,14 @@ async def verification(page, cfg, notify, status=200):
 async def crawl(cfg: Config, notify=emit):
     from importlib.util import find_spec
 
-    if cfg.goal and (
-        not all(find_spec(m) for m in ("numpy", "onnxruntime", "tokenizers"))
-        or not all(
-            (ROOT / f).is_file() for f in ("tokenizer.json", "model_quantized.onnx")
+    if (
+        cfg.goal
+        and not cfg.all_builds
+        and (
+            not all(find_spec(m) for m in ("numpy", "onnxruntime", "tokenizers"))
+            or not all(
+                (ROOT / f).is_file() for f in ("tokenizer.json", "model_quantized.onnx")
+            )
         )
     ):
         raise ValueError(
@@ -152,7 +156,9 @@ async def crawl(cfg: Config, notify=emit):
         max_requests_per_crawl=cfg.pages,
         concurrency_settings=ConcurrencySettings(max_concurrency=1),
         navigation_timeout=timedelta(seconds=35),
-        request_handler_timeout=timedelta(seconds=cfg.pages * 22 + 350),
+        request_handler_timeout=timedelta(
+            seconds=86400 * 7 if cfg.all_builds else cfg.pages * 22 + 350
+        ),
         goto_options={"wait_until": "domcontentloaded"},
         configure_logging=False,
     )
@@ -195,6 +201,14 @@ async def crawl(cfg: Config, notify=emit):
         try:
             await page.wait_for_timeout(800)
             await verification(page, cfg, notify, ctx.response.status)
+            if cfg.all_builds:
+                from .dora import scan
+
+                async def check(tab, status=200):
+                    await verification(tab, cfg, notify, status)
+
+                pages = await scan(page, cfg, notify, check)
+                return
             if cfg.mode != "custom":
                 try:
                     await page.wait_for_load_state("networkidle", timeout=2500)
@@ -295,7 +309,7 @@ async def crawl(cfg: Config, notify=emit):
     if not pages:
         raise ValueError("Trang bị bỏ qua. Kiểm tra robots.txt và quyền truy cập.")
 
-    if cfg.goal:
+    if cfg.goal and not cfg.all_builds:
         notify(phase="analyzing", note="Đang so sánh các bộ lọc trên mẫu đã đọc…")
         results, report = optimize(cfg, sample)
         notify(

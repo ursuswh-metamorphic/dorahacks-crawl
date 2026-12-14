@@ -92,3 +92,12 @@ Bộ kiểm thử mặc định dùng dữ liệu tại chỗ. Để kiểm th�
 - [Lịch sử commit trên main](https://github.com/ursuswh-metamorphic/dorahacks-crawl/commits/main/)
 - [Giao diện](studio/static/) · [API](studio/app.py) · [Crawler](studio/worker.py) · [Bộ lọc và xuất tệp](studio/model.py) · [Trích xuất dữ liệu](studio/extract.js)
 - Phông chữ Be Vietnam Pro được lưu cục bộ theo [SIL Open Font License](studio/static/type/OFL.txt).
+
+## DoraHacks · All Builds
+
+Trong **Nguồn dữ liệu**, chọn **DoraHacks · All Builds** và chạy trên máy có giao diện. Sau khi tự xác minh nếu cần, để nguyên tab. Công cụ chọn All Builds, đọc thẻ dự án theo ID, cuộn hoặc bấm View More và kiểm tra các ứng viên trên trang chi tiết. Chế độ này dùng quy tắc theo chủ đề thay cho việc tối ưu bộ lọc trên mẫu 160 mục. Giới hạn 20 trang, 2.000 kết quả và 15 phút của chế độ thông thường không áp dụng. Thời gian xử lý một lượt chạy tối đa 7 ngày.
+
+- Mục tiêu là đọc tới tổng hiển thị hoặc thông báo cuối danh sách. Nếu trang không tăng và không có dấu hiệu kết thúc, công cụ báo chưa quét hết. Tải CSV trong lúc chạy chỉ cho kết quả tạm thời.
+- Các cột agent_payment và agent_identity đánh dấu bằng chứng theo từ khóa trong thẻ và văn bản gần cụm chỉ agent. Xem evidence để rà soát. Có thể bỏ sót dự án nếu mô tả ngắn không đề cập chủ đề. Dự án giao dịch hoặc ví thông thường chưa đủ để xác định thanh toán.
+- Cột github chứa URL kho mã công khai trích từ trang chi tiết, phân tách bằng dấu |. Kiểm tra lại trước khi sử dụng vì dự án có thể dẫn nguồn thư viện ngoài. github_status có các giá trị found, not_listed hoặc unavailable. Không suy đoán repo từ tên dự án.
+- Thư mục storage/dorahacks lưu builds.sqlite theo đợt và matches.csv sau từng đợt có kết quả. Lần chạy sau duyệt lại danh sách từ đầu và dùng lại trang chi tiết đã lưu theo ID. Chỉ chạy một tác vụ All Builds trên một thư mục tại một thời điểm. Không commit dữ liệu này.
