@@ -36,6 +36,35 @@ class Job:
                     "utf8",
                     "-m",
                     "studio.worker",
+                    env={
+                        k: v
+                        for k, v in os.environ.items()
+                        if k.upper()
+                        in {
+                            "PATH",
+                            "HOME",
+                            "USER",
+                            "LANG",
+                            "SYSTEMROOT",
+                            "TEMP",
+                            "TMP",
+                            "TMPDIR",
+                            "LOCALAPPDATA",
+                            "APPDATA",
+                            "USERPROFILE",
+                            "CHROMIUM_PATH",
+                            "HTTP_PROXY",
+                            "HTTPS_PROXY",
+                            "NO_PROXY",
+                            "SSL_CERT_FILE",
+                            "REQUESTS_CA_BUNDLE",
+                            "NODE_EXTRA_CA_CERTS",
+                            "CRAWLEE_DISABLE_BROWSER_SANDBOX",
+                            "PLAYWRIGHT_BROWSERS_PATH",
+                            "XDG_CACHE_HOME",
+                            "LD_LIBRARY_PATH",
+                        }
+                    },
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     limit=80 * 1024 * 1024,
@@ -89,7 +118,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-hosts = ["localhost", "127.0.0.1", "testserver"]
+hosts = ["localhost", "127.0.0.1"]
 if os.getenv("STUDIO_HOST"):
     hosts.append(os.environ["STUDIO_HOST"])
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)

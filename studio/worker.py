@@ -79,7 +79,7 @@ async def crawl(cfg: Config, notify=emit):
     pages = 0
     kept = 0
     errors = []
-    params = cfg.model_dump(mode="json")
+    params = cfg.model_dump(include={"mode", "item", "title", "text", "link"})
 
     @crawler.pre_navigation_hook
     async def prepare(ctx):
@@ -110,6 +110,12 @@ async def crawl(cfg: Config, notify=emit):
             if ctx.response.status >= 400:
                 raise ValueError(f"Trang trả về HTTP {ctx.response.status}. Đã dừng.")
             await page.wait_for_timeout(800)
+            if cfg.mode != "custom":
+                try:
+                    await page.wait_for_load_state("networkidle", timeout=2500)
+                except BrowserError:
+                    # Long polling can keep a fully rendered page busy.
+                    pass
             if cfg.mode == "custom":
                 await page.locator("css=" + cfg.item).first.wait_for(
                     state="attached", timeout=8000
@@ -155,11 +161,16 @@ async def crawl(cfg: Config, notify=emit):
                         break
                 pages += 1
                 notify(pages=pages, scanned=len(seen), rows=fresh)
-                if kept >= LIMIT or pages >= cfg.pages:
+                if kept >= LIMIT:
+                    notify(note="Đã đạt giới hạn 2.000 kết quả.")
+                    return
+                if pages >= cfg.pages:
                     return
                 await asyncio.sleep(cfg.delay)
                 if cfg.pagination == "scroll":
-                    await page.mouse.wheel(0, 5000)
+                    await page.evaluate(
+                        "window.scrollTo(0, document.documentElement.scrollHeight)"
+                    )
                 else:
                     button = page.locator("css=" + (cfg.next_selector or NEXT)).first
                     if not await button.is_visible() or not await button.is_enabled():
