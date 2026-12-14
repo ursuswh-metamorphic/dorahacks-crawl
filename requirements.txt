@@ -1,0 +1,4 @@
+crawlee[playwright]==1.11.6
+playwright==1.66.0
+fastapi==0.168.0
+uvicorn==0.57.0
