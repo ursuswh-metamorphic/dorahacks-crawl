@@ -225,9 +225,29 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
     detail = None
     try:
         tab, expected = await select_all(page, verify)
-        more = page.get_by_text(
-            re.compile(r"^(View More|Load More|Show More)\s*[↓↧]?$", re.IGNORECASE)
-        ).last
+        # Use rendered text: icons and hidden labels can change textContent.
+        async def load_more():
+            target = await tab.evaluate_handle(r"""tab => {
+              const nodes = [...document.querySelectorAll('button,[role=button],a,span,div')];
+              for(const el of nodes.reverse()){
+                if(!(tab.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+                  || el.closest('a[href*="/build/"],header,nav,footer')
+                  || el.textContent.length > 150 || !el.getClientRects().length) continue;
+                if(/^\s*(View|Load|Show)\s+More\b[^\w]*$/i.test(el.innerText)){
+                  return el.closest('button,[role=button]') || el;
+                }
+              }
+              return null;
+            }""")
+            try:
+                button = target.as_element()
+                if button and await button.is_visible() and await button.is_enabled():
+                    await button.click(timeout=10000)
+                    return True
+                return False
+            finally:
+                await target.dispose()
+
         unchanged = 0
         while True:
             await verify(page)
@@ -244,12 +264,8 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
                     batch[key] = card
             if not batch:
                 unchanged += 1
-                if (
-                    unchanged in (4, 9)
-                    and await more.is_visible()
-                    and await more.is_enabled()
-                ):
-                    await more.click(timeout=10000)
+                if unchanged in (4, 9):
+                    await load_more()
                 if unchanged >= 15:
                     raise ValueError(
                         "Danh sách không tăng. Chưa xác nhận hết All Builds."
@@ -299,9 +315,7 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
             await asyncio.sleep(cfg.delay)
             await page.evaluate("window.scrollTo(0,document.body.scrollHeight)")
             await page.wait_for_timeout(1500)
-            if await more.is_visible() and await more.is_enabled():
-                await more.click(timeout=10000)
-            elif await page.get_by_text(
+            if not await load_more() and await page.get_by_text(
                 re.compile(
                     r"^(No more (builds|data|results)|End of results|All builds loaded)\.?$",
                     re.IGNORECASE,

@@ -44,7 +44,7 @@ def test_all_builds(tmp_path):
             <aside><a href="/build/999">Winning only</a></aside>
             <main hidden>"""
                 + cards
-                + """<a href="/build/162">AI Agent Payment</a><a href="/build/162">duplicate</a></main>"""
+                + """<button onclick="this.nextElementSibling.hidden=false;this.remove()"> View More ⬇ <span hidden>extra accessibility text</span></button><div hidden><a href="/build/162">AI Agent Payment</a><a href="/build/162">duplicate</a></div><button hidden>View More</button></main>"""
             )
 
             async def serve(route):
@@ -69,7 +69,8 @@ def test_all_builds(tmp_path):
                 verify,
                 tmp_path,
             )
-            assert events[0]["scanned"] == 162
+            assert events[0]["scanned"] == 161
+            assert events[1]["scanned"] == 162
             rows = [r for event in events for r in event.get("rows", [])]
             assert len(rows) == 1
             assert rows[0]["github"] == "https://github.com/demo/pay"
