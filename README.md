@@ -105,3 +105,12 @@ Trong **Nguồn dữ liệu**, chọn **DoraHacks · All Builds** và chạy tr�
 - Các cột agent_payment và agent_identity đánh dấu bằng chứng theo từ khóa trong thẻ và văn bản gần cụm chỉ agent. Xem evidence để rà soát. Có thể bỏ sót dự án nếu mô tả ngắn không đề cập chủ đề. Dự án giao dịch hoặc ví thông thường chưa đủ để xác định thanh toán.
 - Cột github chứa URL kho mã công khai trích từ trang chi tiết, phân tách bằng dấu |. Kiểm tra lại trước khi sử dụng vì dự án có thể dẫn nguồn thư viện ngoài. github_status có các giá trị found, not_listed hoặc unavailable. Không suy đoán repo từ tên dự án.
 - Thư mục storage/dorahacks lưu builds.sqlite theo đợt và matches.csv sau từng đợt có kết quả. Lần chạy sau duyệt lại danh sách từ đầu và dùng lại trang chi tiết đã lưu theo ID. Chỉ chạy một tác vụ All Builds trên một thư mục tại một thời điểm. Không commit dữ liệu này.
+
+## GitHub · README có link DoraHacks
+
+Chọn nguồn này để tìm thêm repo công khai về Agent Payment và Agent Identity mà không truy cập DoraHacks. Bấm chạy, xem từng repo rồi tải CSV hoặc JSON. Chế độ này dùng [GitHub Repository Search](https://docs.github.com/en/rest/search/search#search-repositories) và [GitHub README API](https://docs.github.com/en/rest/repos/contents#get-a-repository-readme). Không cần mở trình duyệt tự động hay nhập token.
+
+- Hai truy vấn tìm từ `agent` trong README cùng với `dorahacks.io/build` hoặc `dorahacks.io/buidl`, tối đa 100 kết quả mỗi truy vấn, bỏ fork. Tool gộp theo repo, ưu tiên tên và mô tả liên quan, đọc tối đa 50 README mỗi lượt để giới hạn số yêu cầu. GitHub có thể áp dụng [hạn mức theo IP](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). Khi bị giới hạn, công cụ dừng và giữ các dòng đã nhận trong phiên.
+- Chỉ nhận README có đúng một ID dự án khác biệt trong các đường dẫn HTTPS được nhận diện. Công cụ chuẩn hóa thành `/build/<id>`. Mỗi dòng là một repo, có thể có nhiều repo cùng ID. Cột `source` dẫn đến README, `github_status=readme_link` cho biết liên kết do tác giả repo cung cấp. Dùng `url` để so trùng với kết quả All Builds.
+- Bộ lọc dùng tên, mô tả và nội dung README để tìm các dấu hiệu theo chủ đề. Kiểm tra lại cột `evidence` vì README có thể nhắc tới công nghệ của bên khác. Kết quả tách riêng khỏi dữ liệu SQLite của DoraHacks.
+- Đây là nguồn bổ sung, không bao phủ All Builds. Repo riêng tư, dự án không ghi link trong README và dữ liệu ngoài phạm vi GitHub lập chỉ mục sẽ bị bỏ sót.

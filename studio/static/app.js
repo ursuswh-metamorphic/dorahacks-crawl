@@ -41,6 +41,8 @@ const terms = (id) =>
     .map((s) => s.trim())
     .filter(Boolean);
 function options() {
+  if ($("preset").value === "github")
+    return {github_builds: true, url: "https://github.com/"};
   if ($("preset").value === "cache")
     return {
       all_builds: true,
@@ -85,14 +87,16 @@ $("preset").onchange = () => {
 };
 function toggle() {
   const offline = $("preset").value === "cache";
-  const dora = offline || $("preset").value === "dora";
+  const github = $("preset").value === "github";
+  $("githubHint").hidden = !github;
+  const dora = offline || github || $("preset").value === "dora";
   $("cacheHint").hidden = !offline;
-  $("browser").hidden = $("browserLabel").hidden = offline;
+  $("browser").hidden = $("browserLabel").hidden = offline || github;
   $("standard").hidden = $("filters").hidden = dora;
-  $("doraHint").hidden = !dora || offline;
+  $("doraHint").hidden = !dora || offline || github;
   for (const control of $("standard").querySelectorAll("input,select,textarea"))
     control.disabled = dora;
-  $("manualHint").hidden = offline || $("browser").value === "hidden";
+  $("manualHint").hidden = offline || github || $("browser").value === "hidden";
   $("selectors").hidden = $("mode").value !== "custom";
   $("item").required = !$("selectors").hidden;
   $("nextBox").hidden = $("pagination").value === "scroll";
@@ -104,6 +108,7 @@ function fill(cfg) {
     else if (k === "match") $("config").elements.match.value = v;
     else if ($(k)) $(k).value = Array.isArray(v) ? v.join(", ") : v;
   }
+  if (cfg.github_builds) $("preset").value = "github";
   if (cfg.cache_only) {
     $("preset").value = "cache";
     $("localWords").value = (cfg.keywords || []).join(", ");
@@ -222,7 +227,7 @@ function render() {
   $("data").hidden = !rows.length;
   $("empty").hidden = !!rows.length;
   $("matched").textContent = rows.length;
-  $("json").disabled = $("csv").disabled = !rows.length || (running && !activeConfig?.all_builds);
+  $("json").disabled = $("csv").disabled = !rows.length || (running && !activeConfig?.all_builds && !activeConfig?.github_builds);
 }
 $("prev").onclick = () => {
   index--;

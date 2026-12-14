@@ -108,6 +108,12 @@ async def verification(page, cfg, notify, status=200):
 async def crawl(cfg: Config, notify=emit):
     from importlib.util import find_spec
 
+    if cfg.github_builds:
+        from .github_builds import discover
+
+        await discover(notify)
+        return
+
     if cfg.cache_only:
         from .dora import read_cache
 
