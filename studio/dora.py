@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from playwright.async_api import Error as BrowserError
 
-from .model import export, norm
+from .model import export, matches, norm
 
 SOURCE = "https://dorahacks.io/build"
 CARDS = r"""(tab) => {
@@ -30,7 +30,9 @@ return cards;
 
 
 async def select_all(page, verify):
-    tab = page.get_by_text(re.compile(r"^All Builds(?:\s*[\d,]+)?$", re.IGNORECASE)).first
+    tab = page.get_by_text(
+        re.compile(r"^All Builds(?:\s*[\d,]+)?$", re.IGNORECASE)
+    ).first
     await tab.wait_for(state="visible", timeout=45000)
     # The tab is visible in the server-rendered page before the click listener exists.
     await page.wait_for_load_state("load", timeout=60000)
@@ -217,6 +219,47 @@ def record(card, extra):
     }
 
 
+def read_cache(cfg, notify, folder=Path("storage/dorahacks")):
+    """Reclassify stored cards locally, without launching a browser."""
+    path = folder / "builds.sqlite"
+    if not path.is_file():
+        raise ValueError("Chưa có dữ liệu All Builds trên máy này.")
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    scanned = missing = 0
+    batch = []
+    try:
+        for raw, detail in db.execute("SELECT card, detail FROM builds"):
+            scanned += 1
+            card = json.loads(raw)
+            if not detail and not candidate(card["text"]):
+                continue
+            if not detail:
+                missing += 1
+            extra = (
+                json.loads(detail)
+                if detail
+                else {"description": "", "github": "", "detail_status": "not_cached"}
+            )
+            row = record(card, extra)
+            if "1" in (row["agent_payment"], row["agent_identity"]) and matches(
+                row, cfg
+            ):
+                batch.append(row)
+            if len(batch) >= 100:
+                notify(pages=0, scanned=scanned, rows=batch)
+                batch = []
+    except sqlite3.Error as exc:
+        raise ValueError("Không đọc được dữ liệu đã lưu.") from exc
+    finally:
+        db.close()
+    notify(
+        pages=0,
+        scanned=scanned,
+        rows=batch,
+        note=f"Ngoại tuyến · {scanned} dự án từ các lượt trước · {missing} ứng viên thiếu trang chi tiết.",
+    )
+
+
 async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
     db = database(folder)
     rounds = 0
@@ -225,6 +268,7 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
     detail = None
     try:
         tab, expected = await select_all(page, verify)
+
         # Use rendered text: icons and hidden labels can change textContent.
         async def load_more():
             target = await tab.evaluate_handle(r"""tab => {
@@ -315,12 +359,15 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
             await asyncio.sleep(cfg.delay)
             await page.evaluate("window.scrollTo(0,document.body.scrollHeight)")
             await page.wait_for_timeout(1500)
-            if not await load_more() and await page.get_by_text(
-                re.compile(
-                    r"^(No more (builds|data|results)|End of results|All builds loaded)\.?$",
-                    re.IGNORECASE,
-                )
-            ).count():
+            if (
+                not await load_more()
+                and await page.get_by_text(
+                    re.compile(
+                        r"^(No more (builds|data|results)|End of results|All builds loaded)\.?$",
+                        re.IGNORECASE,
+                    )
+                ).count()
+            ):
                 if expected and len(seen) < expected:
                     raise ValueError("Số dự án chưa khớp tổng All Builds.")
                 break

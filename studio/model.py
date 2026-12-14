@@ -22,6 +22,7 @@ class Config(BaseModel):
     url: HttpUrl
     browser: Literal["hidden", "chromium", "chrome"] = "hidden"
     all_builds: bool = False
+    cache_only: bool = False
     goal: str = Field("", max_length=500)
     keywords: list[Term] = Field(default_factory=list, max_length=30)
     match: Literal["any", "all"] = "any"
@@ -49,6 +50,8 @@ class Config(BaseModel):
 
     @model_validator(mode="after")
     def require_item(self):
+        if self.cache_only and not self.all_builds:
+            raise ValueError("Dữ liệu đã lưu chỉ áp dụng cho All Builds.")
         if self.all_builds and str(self.url) != "https://dorahacks.io/build":
             raise ValueError("All Builds chỉ hỗ trợ https://dorahacks.io/build")
         if self.mode == "custom" and not self.item:

@@ -98,7 +98,7 @@ class Job:
                         self.note = msg["note"]
                 code = await proc.wait()
                 if self.status == "running":
-                    if code or not self.pages:
+                    if code or (not self.pages and not cfg.cache_only):
                         raise RuntimeError
                     self.status = "done"
         except asyncio.CancelledError:

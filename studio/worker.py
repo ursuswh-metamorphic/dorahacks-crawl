@@ -86,7 +86,8 @@ async def verification(page, cfg, notify, status=200):
         phase="verification",
         note="Hãy tự xác minh trong cửa sổ trình duyệt đang mở. Giữ nguyên tab, CrawlKit sẽ tiếp tục khi danh sách hiện ra.",
     )
-    for _ in range(300):
+    minutes = 60 if cfg.all_builds else 5
+    for _ in range(minutes * 60):
         await page.wait_for_timeout(1000)
         if page.is_closed():
             raise ValueError("Cửa sổ xác minh đã đóng.")
@@ -101,11 +102,17 @@ async def verification(page, cfg, notify, status=200):
         except BrowserError:
             if page.is_closed():
                 raise ValueError("Cửa sổ xác minh đã đóng.") from None
-    raise ValueError("Hết 5 phút chờ xác minh. Chưa thể đọc trang.")
+    raise ValueError(f"Hết {minutes} phút chờ xác minh. Chưa thể đọc trang.")
 
 
 async def crawl(cfg: Config, notify=emit):
     from importlib.util import find_spec
+
+    if cfg.cache_only:
+        from .dora import read_cache
+
+        read_cache(cfg, notify)
+        return
 
     if (
         cfg.goal

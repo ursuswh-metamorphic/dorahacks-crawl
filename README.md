@@ -50,7 +50,7 @@ Bước tải dùng phiên bản cố định của [MiniLM đa ngôn ngữ dạ
 
 Trong mục **Trình duyệt**, chọn **Google Chrome có cửa sổ** nếu đã cài Google Chrome, hoặc **Chromium có cửa sổ**. Cửa sổ mở trên máy chạy máy chủ Python. Vì vậy hãy chạy ứng dụng cục bộ khi cần xác minh. Ứng dụng dùng phiên riêng, không mở hồ sơ Chrome cá nhân đang đăng nhập.
 
-Khi nhận diện trang xác minh, CrawlKit chuyển sang **Chờ xác minh**. Tự hoàn thành trong cửa sổ đó và giữ nguyên tab. CrawlKit chờ tối đa 5 phút mỗi lần trong giới hạn 15 phút của tác vụ, rồi tiếp tục khi trang cùng tên miền thoát khỏi trạng thái xác minh. Chế độ chạy ẩn dừng khi phát hiện yêu cầu này. Nếu trang từ chối truy cập hoặc báo lỗi liên tục, hãy dừng. Công cụ không giải hay vượt CAPTCHA. Việc nhận diện phụ thuộc vào tiêu đề và các phần tử hiển thị, có thể không khớp với mọi website.
+Khi nhận diện trang xác minh, CrawlKit chuyển sang **Chờ xác minh**. Tự hoàn thành trong cửa sổ đó và giữ nguyên tab. CrawlKit chờ tối đa 60 phút mỗi lần với All Builds hoặc 5 phút mỗi lần trong giới hạn 15 phút của tác vụ thông thường, rồi tiếp tục khi trang cùng tên miền thoát khỏi trạng thái xác minh. Chế độ chạy ẩn dừng khi phát hiện yêu cầu này. Nếu trang từ chối truy cập hoặc báo lỗi liên tục, hãy dừng. Công cụ không giải hay vượt CAPTCHA. Việc nhận diện phụ thuộc vào tiêu đề và các phần tử hiển thị, có thể không khớp với mọi website.
 
 ## Thử trong một phút
 
@@ -92,6 +92,10 @@ Bộ kiểm thử mặc định dùng dữ liệu tại chỗ. Để kiểm th�
 - [Lịch sử commit trên main](https://github.com/ursuswh-metamorphic/dorahacks-crawl/commits/main/)
 - [Giao diện](studio/static/) · [API](studio/app.py) · [Crawler](studio/worker.py) · [Bộ lọc và xuất tệp](studio/model.py) · [Trích xuất dữ liệu](studio/extract.js)
 - Phông chữ Be Vietnam Pro được lưu cục bộ theo [SIL Open Font License](studio/static/type/OFL.txt).
+
+## DoraHacks · Dữ liệu đã lưu
+
+Chọn nguồn **DoraHacks · Dữ liệu đã lưu** để lọc lại và tải CSV hoặc JSON từ các lượt trước trên máy này. Chế độ này đọc SQLite ở chế độ chỉ đọc, không mở trình duyệt và không gửi yêu cầu mạng. Có thể nhập thêm các từ khóa cách nhau bằng dấu phẩy để tìm trong tên, mô tả ngắn và URL dự án. Dữ liệu có thể cũ hoặc chưa đầy đủ. Trạng thái GitHub `not_cached` cho biết chưa lưu trang chi tiết. Số dự án đã lưu có thể khác tiến độ của lượt gần nhất.
 
 ## DoraHacks · All Builds
 

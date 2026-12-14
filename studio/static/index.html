@@ -46,7 +46,15 @@
             <select id="preset">
               <option value="standard">Trang web tùy chọn</option>
               <option value="dora">DoraHacks · All Builds</option>
+              <option value="cache">DoraHacks · Dữ liệu đã lưu</option>
             </select>
+            <div id="cacheHint" hidden>
+              <label for="localWords">Từ khóa bổ sung</label>
+              <input id="localWords" placeholder="Ví dụ: Stellar, ERC-8004" />
+              <p class="hint">Lọc Agent Payment và Agent Identity trên máy này.
+                Khớp ít nhất một từ khóa cách nhau bằng dấu phẩy. Để trống để xem
+                tất cả kết quả theo chủ đề. Không truy cập DoraHacks.</p>
+            </div>
             <p class="hint" id="doraHint" hidden>
               Quét đến cuối danh sách, phân loại Agent Payment và Agent
               Identity, tìm GitHub trên trang chi tiết. Không giới hạn 160 mục.
@@ -150,7 +158,7 @@
                 </div>
               </div>
             </div>
-            <label for="browser">Trình duyệt</label>
+            <label id="browserLabel" for="browser">Trình duyệt</label>
             <select id="browser">
               <option value="hidden">Chromium chạy ẩn</option>
               <option value="chromium">Chromium có cửa sổ</option>
@@ -158,7 +166,7 @@
             </select>
             <p class="hint" id="manualHint" hidden>
               Cửa sổ mở trên máy chạy CrawlKit. Nếu được yêu cầu, hãy tự xác
-              minh trong 5 phút. Không đóng tab.
+              minh trong 5 phút (60 phút với All Builds). Không đóng tab.
             </p>
             <details id="filters">
               <summary>

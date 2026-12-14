@@ -83,3 +83,46 @@ def test_all_builds(tmp_path):
             await browser.close()
 
     asyncio.run(test())
+
+
+def test_cache_only(tmp_path, monkeypatch):
+    import json
+
+    import pytest
+
+    from studio.dora import database
+    from studio.worker import crawl
+
+    monkeypatch.chdir(tmp_path)
+    cfg = Config(url=SOURCE, all_builds=True, cache_only=True, browser="chrome")
+    events = []
+
+    def run():
+        asyncio.run(crawl(cfg, lambda **msg: events.append(msg)))
+
+    with pytest.raises(ValueError, match="Chưa có dữ liệu"):
+        run()
+    folder = tmp_path / "storage/dorahacks"
+    assert not folder.exists()
+    db = database(folder)
+    extra = json.dumps(
+        {
+            "description": "",
+            "github": "https://github.com/foo/bar",
+            "detail_status": "found",
+        }
+    )
+    for i, title in enumerate(["Agent identity", "Agent payment", "Travel"]):
+        card = {"id": str(i), "title": title, "text": title, "url": f"{SOURCE}/{i}"}
+        db.execute(
+            "insert into builds values (?,?,?)",
+            (str(i), json.dumps(card), extra if not i else None),
+        )
+    db.commit()
+    db.close()
+    run()
+    assert events[-1]["scanned"] == 3 and events[-1]["pages"] == 0
+    assert {r["github_status"] for r in events[-1]["rows"]} == {"found", "not_cached"}
+    cfg.keywords = ["identity"]
+    run()
+    assert [r["github"] for r in events[-1]["rows"]] == ["https://github.com/foo/bar"]

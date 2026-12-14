@@ -41,6 +41,13 @@ const terms = (id) =>
     .map((s) => s.trim())
     .filter(Boolean);
 function options() {
+  if ($("preset").value === "cache")
+    return {
+      all_builds: true,
+      cache_only: true,
+      keywords: terms("localWords"),
+      url: "https://dorahacks.io/build",
+    };
   if ($("preset").value === "dora")
     return {
       all_builds: true,
@@ -77,12 +84,15 @@ $("preset").onchange = () => {
   toggle();
 };
 function toggle() {
-  const dora = $("preset").value === "dora";
+  const offline = $("preset").value === "cache";
+  const dora = offline || $("preset").value === "dora";
+  $("cacheHint").hidden = !offline;
+  $("browser").hidden = $("browserLabel").hidden = offline;
   $("standard").hidden = $("filters").hidden = dora;
-  $("doraHint").hidden = !dora;
+  $("doraHint").hidden = !dora || offline;
   for (const control of $("standard").querySelectorAll("input,select,textarea"))
     control.disabled = dora;
-  $("manualHint").hidden = $("browser").value === "hidden";
+  $("manualHint").hidden = offline || $("browser").value === "hidden";
   $("selectors").hidden = $("mode").value !== "custom";
   $("item").required = !$("selectors").hidden;
   $("nextBox").hidden = $("pagination").value === "scroll";
@@ -93,6 +103,10 @@ function fill(cfg) {
     if (k === "all_builds") $("preset").value = v ? "dora" : "standard";
     else if (k === "match") $("config").elements.match.value = v;
     else if ($(k)) $(k).value = Array.isArray(v) ? v.join(", ") : v;
+  }
+  if (cfg.cache_only) {
+    $("preset").value = "cache";
+    $("localWords").value = (cfg.keywords || []).join(", ");
   }
   toggle();
 }
