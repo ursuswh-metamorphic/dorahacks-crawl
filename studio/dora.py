@@ -12,17 +12,57 @@ from playwright.async_api import Error as BrowserError
 from .model import export, norm
 
 SOURCE = "https://dorahacks.io/build"
-CARDS = r"""() => {
-const links = [...document.querySelectorAll('a[href*="/build/"], a[href*="/buidl/"]')];
-return links.flatMap(a=>{
+CARDS = r"""(tab) => {
+const links = document.querySelectorAll('a[href*="/build/"],a[href*="/buidl/"]');
+const cards=[];
+for(const a of links) {
+ if(!(tab.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
  const u=new URL(a.href,document.baseURI);
  const m=u.pathname.match(/^\/(?:build|buidl)\/(\d+)\/?$/);
- if(!m||u.origin!=='https://dorahacks.io'||!a.getClientRects().length||a.closest('nav,footer,header'))return [];
+ if(!m||u.origin!=='https://dorahacks.io'||!a.getClientRects().length||a.closest('nav,footer,header'))continue;
  const text=a.innerText.trim();
  const heading=a.querySelector('h1,h2,h3,h4,h5,[class*="title"],[class*="name"]');
- return text ? [{id:m[1],title:heading?.innerText?.trim()||text.split('\n')[0],text,url:u.origin+u.pathname}] : [];
-});
+ const lines=text.split('\n');
+ if(text) cards.push({id:m[1], title:heading?.innerText?.trim()||(lines[0].length===1&&lines.length>1?lines[1]:lines[0]),text,url:u.origin+u.pathname});
+}
+return cards;
 }"""
+
+
+async def select_all(page, verify):
+    tab = page.get_by_text(re.compile(r"^All Builds(?:\s*[\d,]+)?$", re.IGNORECASE)).first
+    await tab.wait_for(state="visible", timeout=45000)
+    # The tab is visible in the server-rendered page before the click listener exists.
+    await page.wait_for_load_state("load", timeout=60000)
+    await page.wait_for_timeout(1200)
+
+    async def selected():
+        if not await tab.is_visible():
+            return False
+        return await tab.evaluate(r"""e=>{
+          for(let i=0;i<4 && e;i++,e=e.parentElement){
+            const m=e.innerText.trim().match(/^All Builds\s*([\d,]+)$/i);
+            if(m)return Number(m[1].replaceAll(',',''));
+          }
+          return 0;
+        }""")
+
+    for attempt in range(3):
+        if not await selected():
+            await tab.click(timeout=15000)
+        for _ in range(15):
+            await page.wait_for_timeout(1000)
+            await verify(page)
+            if urlsplit(page.url).hostname != "dorahacks.io":
+                raise ValueError("Sai miền All Builds.")
+            total = await selected()
+            if total and await tab.evaluate(CARDS):
+                return tab, total
+    raise ValueError(
+        "Không xác nhận được số lượng trên tab All Builds. Đã dừng trước khi ghi dữ liệu."
+    )
+
+
 AGENT = r"\b(?:ai[- ]?agents?|agents?|agentic|autonomous (?:ai|bots?)|machine.to.machine|a2a|mcp|llms?)\b|智能体|tác nhân"
 PAY = r"\b(?:pay(?:s|ing|ments?)?|micropayments?|nanopayments?|spend(?:s|ing)?|payouts?|checkout|invoic(?:es?|ing)|escrow|remittance|money transfer|settle(?:s|ment|ments)?|x402|ap2|mpp)\b|支付|thanh toán"
 IDENTITY = r"\b(?:identit(?:y|ies)|identifiers?|identification|credentials?|attestations?|passports?|authentication|authenticates?|kya|dids|erc[- ]?8004|proof of personhood|agent id|agent registry|verifiable reputation)\b|身份|định danh"
@@ -128,11 +168,22 @@ async def read_detail(page, card, verify):
             data["body"],
             flags=re.IGNORECASE,
         )[0]
-        if len(body.strip()) < 50:
+        if len(body.strip()) < 50 or not any(
+            word.lower() in body.lower() for word in card["title"].split()[:3]
+        ):
             return result
+        summary = body.split("\nDetails\n")[0]
         repos = github(
-            data["links"] + re.findall(r"https?://github\.com/[\w.-]+/[\w.-]+", body)
+            [
+                "https://" + v
+                for v in re.findall(r"(?i)\bgithub\.com/[\w.-]+/[\w.-]+", summary)
+            ]
         )
+        if not repos:
+            repos = github(
+                data["links"]
+                + re.findall(r"https?://github\.com/[\w.-]+/[\w.-]+", body)
+            )
         result.update(
             github=repos,
             detail_status="found" if repos else "not_listed",
@@ -173,36 +224,17 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
     found = []
     detail = None
     try:
-        tab = page.get_by_text(
-            re.compile(r"^All Builds(?:\s+[\d,]+)?$", re.IGNORECASE)
-        ).first
-        await tab.wait_for(state="visible", timeout=45000)
-        prior = await page.evaluate(CARDS)
-        await tab.click(timeout=15000)
-        await page.wait_for_timeout(3000)
-        await verify(page)
-        if urlsplit(page.url).hostname != "dorahacks.io":
-            raise ValueError("Sai miền All Builds.")
-        await page.locator('a[href*="/build/"], a[href*="/buidl/"]').first.wait_for(
-            state="attached", timeout=45000
-        )
-        await page.wait_for_timeout(1800)
-        if prior and prior == await page.evaluate(CARDS):
-            await page.wait_for_timeout(5000)
-            if prior == await page.evaluate(CARDS):
-                raise ValueError(
-                    "Chưa xác nhận được chuyển từ Winning Builds sang All Builds."
-                )
-        label = await tab.inner_text()
-        total = re.search(r"[\d,]+", label)
-        expected = int(total[0].replace(",", "")) if total else None
+        tab, expected = await select_all(page, verify)
         more = page.get_by_text(
             re.compile(r"^(View More|Load More|Show More)\s*[↓↧]?$", re.IGNORECASE)
         ).last
         unchanged = 0
         while True:
             await verify(page)
-            cards = await page.evaluate(CARDS)
+            if not await tab.is_visible():
+                raise ValueError("Tab All Builds bị đóng.")
+
+            cards = await tab.evaluate(CARDS)
             batch = {}
             for card in cards:
                 key = card["id"]
@@ -212,7 +244,13 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
                     batch[key] = card
             if not batch:
                 unchanged += 1
-                if unchanged >= 5:
+                if (
+                    unchanged in (4, 9)
+                    and await more.is_visible()
+                    and await more.is_enabled()
+                ):
+                    await more.click(timeout=10000)
+                if unchanged >= 15:
                     raise ValueError(
                         "Danh sách không tăng. Chưa xác nhận hết All Builds."
                     )
@@ -255,7 +293,7 @@ async def scan(page, cfg, notify, verify, folder=Path("storage/dorahacks")):
                 tmp = folder / "matches.tmp"
                 tmp.write_bytes(export(found, "csv"))
                 tmp.replace(folder / "matches.csv")
-            if expected and len(seen) >= expected:
+            if expected and len(seen) == expected:
                 break
             await page.bring_to_front()
             await asyncio.sleep(cfg.delay)

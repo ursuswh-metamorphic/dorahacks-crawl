@@ -40,7 +40,7 @@ def test_all_builds(tmp_path):
                 f'<a href="/build/{i}">Travel guide {i}</a>' for i in range(1, 162)
             )
             html = (
-                """<button onclick="document.querySelector('main').hidden=false;document.querySelector('aside').remove()">All Builds 162</button>
+                """<section><a href='/build/123456'>Live Activity</a></section><button onclick="this.innerText='All Builds 162';document.querySelector('main').hidden=false;document.querySelector('aside').remove()">All Builds</button>
             <aside><a href="/build/999">Winning only</a></aside>
             <main hidden>"""
                 + cards
